@@ -19,6 +19,10 @@ pub struct DLX {
     columns: Vec<Column>,
     head: usize,
     answer: Vec<usize>,
+    // Each entry is (col, r): col is the covered column header, r is the
+    // selected row node whose columns are currently covered.
+    search_stack: Vec<(usize, usize)>,
+    exhausted: bool,
 }
 
 impl DLX {
@@ -105,6 +109,8 @@ impl DLX {
             columns,
             head: 0,
             answer: vec![],
+            search_stack: vec![],
+            exhausted: false,
         };
 
         for clue in clues {
@@ -193,72 +199,84 @@ impl DLX {
         self.nodes[right].left = col;
     }
 
-    fn search(&mut self) -> bool {
-        let mut selected = None;
-        let mut best = usize::MAX;
+    fn search_next(&mut self) -> bool {
+        // If the stack is non-empty we are resuming after a previously returned
+        // solution, so we start in backtracking mode to advance past it.
+        let mut backtracking = !self.search_stack.is_empty();
 
-        let mut c = self.nodes[self.head].right;
+        loop {
+            if backtracking {
+                if let Some(&(col, r)) = self.search_stack.last() {
+                    // Undo row r: uncover its columns right-to-left.
+                    let mut j = self.nodes[r].left;
+                    while j != r {
+                        self.uncover(self.nodes[j].column);
+                        j = self.nodes[j].left;
+                    }
+                    self.answer.pop();
 
-        while c != self.head {
-            if self.columns[c].primary {
-                if self.columns[c].size < best {
-                    best = self.columns[c].size;
-                    selected = Some(c);
+                    let next_r = self.nodes[r].down;
+                    if next_r != col {
+                        // Try the next row at this level.
+                        *self.search_stack.last_mut().unwrap() = (col, next_r);
+                        self.answer.push(self.nodes[next_r].row_id);
+                        let mut j = self.nodes[next_r].right;
+                        while j != next_r {
+                            self.cover(self.nodes[j].column);
+                            j = self.nodes[j].right;
+                        }
+                        backtracking = false;
+                    } else {
+                        // Exhausted all rows for this column.
+                        self.uncover(col);
+                        self.search_stack.pop();
+                    }
+                } else {
+                    return false;
+                }
+            } else {
+                // Select the primary column with the fewest rows (MRV heuristic).
+                let mut selected = None;
+                let mut best = usize::MAX;
+                let mut c = self.nodes[self.head].right;
+                while c != self.head {
+                    if self.columns[c].primary && self.columns[c].size < best {
+                        best = self.columns[c].size;
+                        selected = Some(c);
+                    }
+                    c = self.nodes[c].right;
+                }
+
+                match selected {
+                    None => return true,
+                    Some(col) => {
+                        if self.columns[col].size == 0 {
+                            backtracking = true;
+                        } else {
+                            self.cover(col);
+                            let r = self.nodes[col].down;
+                            self.search_stack.push((col, r));
+                            self.answer.push(self.nodes[r].row_id);
+                            let mut j = self.nodes[r].right;
+                            while j != r {
+                                self.cover(self.nodes[j].column);
+                                j = self.nodes[j].right;
+                            }
+                        }
+                    }
                 }
             }
-
-            c = self.nodes[c].right;
         }
-
-        if selected.is_none() {
-            return true;
-        }
-
-        let col = selected.unwrap();
-
-        if self.columns[col].size == 0 {
-            return false;
-        }
-
-        self.cover(col);
-
-        let mut r = self.nodes[col].down;
-
-        while r != col {
-            self.answer.push(self.nodes[r].row_id);
-
-            let mut j = self.nodes[r].right;
-
-            while j != r {
-                self.cover(self.nodes[j].column);
-                j = self.nodes[j].right;
-            }
-
-            if self.search() {
-                return true;
-            }
-
-            self.answer.pop();
-
-            let mut j = self.nodes[r].left;
-
-            while j != r {
-                self.uncover(self.nodes[j].column);
-                j = self.nodes[j].left;
-            }
-
-            r = self.nodes[r].down;
-        }
-
-        self.uncover(col);
-
-        false
     }
 
     pub fn solve(&mut self) -> Option<Vec<usize>> {
-        if self.search() {
+        if self.exhausted {
+            return None;
+        }
+        if self.search_next() {
             Some(self.answer.clone())
         } else {
+            self.exhausted = true;
             None
         }
     }

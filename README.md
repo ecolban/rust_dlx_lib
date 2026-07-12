@@ -2,13 +2,13 @@
 
 `rust-dlx-lib` is a small Python extension module (implemented in Rust with `pyo3`) that solves **exact cover** problems using **Dancing Links (DLX)**.
 
-It exposes one Python function:
+It exposes one Python class:
 
 ```python
-solve_dlx(columns: list[bool], rows: list[list[int]], clues: list[int] | None = None) -> list[int]
+DlxSolver(columns: list[bool], rows: list[list[int]], clues: list[int] | None = None)
 ```
 
-The return value is a list of row indices forming one exact cover solution, or an empty list when no solution is found.
+`DlxSolver` is an iterator: each call to `next()` (or each loop iteration) returns the next solution as a list of row indices, and raises `StopIteration` when no more solutions exist.
 
 ## What this library solves
 
@@ -23,7 +23,7 @@ You choose which columns are primary by passing `columns` as booleans.
 
 ## API
 
-### `solve_dlx(columns, rows, clues=None)`
+### `DlxSolver(columns, rows, clues=None)`
 
 - `columns: list[bool]`
   - One entry per matrix column.
@@ -34,10 +34,11 @@ You choose which columns are primary by passing `columns` as booleans.
   - Optional list of preselected row indices.
   - Useful when part of the solution is already fixed.
 
-Returns:
+`DlxSolver` implements the iterator protocol:
 
-- `list[int]`: row indices included in one solution.
-- `[]` if no solution exists.
+- Each iteration yields a `list[int]` of row indices forming one solution.
+- Iteration ends (raises `StopIteration`) when all solutions have been found.
+- Call `next(solver)` manually to retrieve one solution at a time.
 
 ## Prerequisites
 
@@ -120,13 +121,13 @@ python -m pip install -r requirements.txt
 ### Quick check (from the consumer repo environment)
 
 ```bash
-python -c "from rust_dlx_lib import solve_dlx; print(callable(solve_dlx))"
+python -c "from rust_dlx_lib import DlxSolver; print(callable(DlxSolver))"
 ```
 
 ## Usage example
 
 ```python
-from rust_dlx_lib import solve_dlx
+from rust_dlx_lib import DlxSolver
 
 # 4 primary columns
 columns = [True, True, True, True]
@@ -139,18 +140,26 @@ rows = [
 	[0, 1, 0, 1],
 ]
 
-solution = solve_dlx(columns, rows)
-print(solution)  # Example output: [0, 3]
+# Iterate over all solutions
+for solution in DlxSolver(columns, rows):
+    print(solution)  # Example output: [0, 3]
+
+# Or retrieve just the first solution
+solver = DlxSolver(columns, rows)
+first = next(solver, None)  # None if no solution exists
 ```
 
 With clues:
 
 ```python
 # Force row 0 to be part of the solution
-solution = solve_dlx(columns, rows, clues=[0])
+for solution in DlxSolver(columns, rows, clues=[0]):
+    print(solution)
 ```
 
-### Extended example -  Sudoku solver
+## Examples
+
+### Sudoku solver
 
 Sudoku is a classic exact cover problem. A 9×9 grid has **324 constraints** (four groups of 81):
 
@@ -162,7 +171,7 @@ Sudoku is a classic exact cover problem. A 9×9 grid has **324 constraints** (fo
 Each of the 729 possible placements (row, col, digit) becomes a matrix row covering exactly one constraint from each group. Pre-filled cells become `clues`.
 
 ```python
-from rust_dlx_lib import solve_dlx
+from rust_dlx_lib import DlxSolver
 
 
 def solve_sudoku(grid):
@@ -176,14 +185,13 @@ def solve_sudoku(grid):
     columns = [True] * (4 * 9 * 9)
 
     def make_rows() -> list[list[int]]:
-        row_length = 4 * 9 * 9
-        offsets = list(range(0, row_length, 9 * 9))
+        offsets = [i * 9 * 9 for i in range(5)]
 
         def make_row(row, col, val):  # val is 0-based
             box = row - row % 3 + col // 3
-            res = [0] * row_length
+            res = [0] * offsets[4]
             res[offsets[0] + row * 9 + col] = 1  # cell constraint
-            res[offsets[1] + row * 9 + val] = 1  # row constraint
+            res[offsets[1] + row * 9 + val] = 1  # r constraint
             res[offsets[2] + col * 9 + val] = 1  # column constraint
             res[offsets[3] + box * 9 + val] = 1  # box constraint
             return res
@@ -191,21 +199,29 @@ def solve_sudoku(grid):
         # 9 * 9 * 9 candidate placements; index = r * 9 * 9 + c * 9 + d  (d is 0-based)
         return [make_row(r, c, v) for r in range(9) for c in range(9) for v in range(9)]
 
+    rows = make_rows()
+
     def row_idx(r, c, d):
         """The index of the row representing the placement of d to grid row r and grid column c."""
         return ((r * 9) + c) * 9 + (d - 1)
 
-    # Pre-filled cells map directly to row indices
+    def row_idx_inv(i: int) -> tuple[int, int, int]:
+        """The inverse of row_idx."""
+        i, d = divmod(i, 9)
+        r, c = divmod(i, 9)
+        return r, c, (d + 1)
+
+    # Pre-filled cells map directly to r indices
     clues = [row_idx(r, c, d)
              for r, row in enumerate(grid)
-             for c, d in enumerate(row) if d != 0]
+             for c, d in enumerate(row) if d]
 
-    solution = solve_dlx(columns, make_rows(), clues=clues)
-    if not solution:
+    solution = next(DlxSolver(columns, rows, clues=clues), None)
+    if solution is None:
         return None
 
     solution.sort()
-    return [[solution[9 * r + c] % 9 + 1 for c in range(9)] for r in range(9)]
+    return [[row_idx_inv(solution[9 * r + c])[2] for c in range(9)] for r in range(9)]
 
 
 # "AI Escargot" by Arto Inkala (2006) — one of the hardest puzzles ever published
@@ -247,7 +263,7 @@ Expected output:
 
 ## Notes
 
-- The solver returns the first solution it finds.
+- `DlxSolver` is a one-shot iterator: once exhausted it cannot be reset. Create a new instance to search again.
 - Invalid clues (row indices that do not exist) raise an error.
 - All rows must have the same length as `columns`.
 
