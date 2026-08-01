@@ -81,20 +81,26 @@ If your app lives in another repo, you can install this package as a local path 
 
 You do **not** need to run `maturin` manually in `rust_dlx_lib` when consuming it this way.
 
-### Option A: Pipenv (`Pipfile`)
+### Option A: uv (`pyproject.toml`)
 
-In the consumer repo's `Pipfile`, add:
+In the consumer repo's `pyproject.toml`, add:
 
 ```toml
-[packages]
-rust-dlx-lib = { path = "path/to/rust_dlx_repo", editable = true }
+[project]
+dependencies = [
+  "rust-dlx-lib",
+]
+
+[tool.uv.sources]
+rust-dlx-lib = { path = "../rust_dlx_repo/target/wheels/rust_dlx_lib-0.1.0-cp314-cp314-macosx_11_0_arm64.whl" }
 ```
 
-Then install/update dependencies from the consumer repo:
+Then lock and sync dependencies from the consumer repo:
 
 ```bash
 cd /path/to/consumer-repo
-pipenv install
+uv lock
+uv sync
 ```
 
 ### Option B: `requirements.txt`
@@ -273,4 +279,3 @@ Expected output:
 - `src/dlx.rs`: core Dancing Links implementation
 - `Cargo.toml`: Rust crate metadata
 - `pyproject.toml`: Python packaging/build config (`maturin`)
-

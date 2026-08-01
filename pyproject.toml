@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "rust-dlx-lib"
-version = "0.1.0"
+version = "0.1.1"
 
 description = "Exact cover solver using Dancing Links"
 readme = "README.md"
@@ -18,4 +18,12 @@ authors = [
 classifiers = [
   "Programming Language :: Python",
   "Programming Language :: Rust"
+]
+
+[tool.maturin]
+include = ["rust_dlx_lib/"]
+
+[dependency-groups]
+dev = [
+    "ipython>=8.39.0",
 ]

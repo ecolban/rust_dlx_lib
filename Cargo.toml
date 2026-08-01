@@ -1,7 +1,8 @@
 [package]
 name = "rust_dlx_lib"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
+include = ["src/", "rust_dlx_lib/", "Cargo.toml", "README.md"]
 
 [lib]
 name = "rust_dlx_lib"

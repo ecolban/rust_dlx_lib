@@ -1,9 +1,3 @@
-class DlxSolver:
-    def __init__(
-        self,
-        columns: list[bool],
-        rows: list[list[int]],
-        clues: list[int] | None = None,
-    ) -> None: ...
-    def __iter__(self) -> "DlxSolver": ...
-    def __next__(self) -> list[int]: ...
+from .rust_dlx_lib import DlxSolver
+
+__all__ = ["DlxSolver"]
