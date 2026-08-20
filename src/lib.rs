@@ -10,15 +10,11 @@ struct DlxSolver {
 #[pymethods]
 impl DlxSolver {
     #[new]
-    #[pyo3(signature = (columns, rows, clues=None))]
-    fn new(
-        columns: Vec<bool>,
-        rows: Vec<Vec<u8>>,
-        clues: Option<Vec<usize>>,
-    ) -> Self {
+    #[pyo3(signature = (rows, clues=None))]
+    fn new(rows: Vec<Vec<u8>>, clues: Option<Vec<usize>>) -> Self {
         let clues = clues.unwrap_or_default();
         DlxSolver {
-            inner: dlx::DLX::new(columns, rows, clues),
+            inner: dlx::DLX::new(rows, clues),
         }
     }
 

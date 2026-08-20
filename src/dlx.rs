@@ -10,7 +10,6 @@ struct Node {
 
 #[derive(Debug)]
 struct Column {
-    primary: bool,
     size: usize,
 }
 
@@ -26,25 +25,17 @@ pub struct DLX {
 }
 
 impl DLX {
-    pub fn new(
-        primary_columns: Vec<bool>,
-        rows: Vec<Vec<u8>>,
-        clues: Vec<usize>,
-    ) -> Self {
+    pub fn new(rows: Vec<Vec<u8>>, clues: Vec<usize>) -> Self {
         let n_cols = rows[0].len();
-
-        assert_eq!(primary_columns.len(), n_cols);
 
         let mut columns = vec![
             Column {
-                primary: true,
                 size: 0
             }
         ];
 
-        for primary in primary_columns {
+        for _ in 0..n_cols {
             columns.push(Column {
-                primary,
                 size: 0,
             });
         }
@@ -158,9 +149,7 @@ impl DLX {
                 self.nodes[up].down = down;
                 self.nodes[down].up = up;
 
-                if self.columns[self.nodes[j].column].primary {
-                    self.columns[self.nodes[j].column].size -= 1;
-                }
+                self.columns[self.nodes[j].column].size -= 1;
 
                 j = self.nodes[j].right;
             }
@@ -176,9 +165,7 @@ impl DLX {
             let mut j = self.nodes[i].left;
 
             while j != i {
-                if self.columns[self.nodes[j].column].primary {
-                    self.columns[self.nodes[j].column].size += 1;
-                }
+                self.columns[self.nodes[j].column].size += 1;
 
                 let up = self.nodes[j].up;
                 let down = self.nodes[j].down;
@@ -235,12 +222,12 @@ impl DLX {
                     return false;
                 }
             } else {
-                // Select the primary column with the fewest rows (MRV heuristic).
+                // Select the column with the fewest rows (MRV heuristic).
                 let mut selected = None;
                 let mut best = usize::MAX;
                 let mut c = self.nodes[self.head].right;
                 while c != self.head {
-                    if self.columns[c].primary && self.columns[c].size < best {
+                    if self.columns[c].size < best {
                         best = self.columns[c].size;
                         selected = Some(c);
                     }

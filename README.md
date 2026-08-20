@@ -5,7 +5,7 @@
 It exposes one Python class:
 
 ```python
-DlxSolver(columns: list[bool], rows: list[list[int]], clues: list[int] | None = None)
+DlxSolver(rows: list[list[int]], clues: list[int] | None = None)
 ```
 
 `DlxSolver` is an iterator: each call to `next()` (or each loop iteration) returns the next solution as a list of row indices, and raises `StopIteration` when no more solutions exist.
@@ -16,20 +16,14 @@ DLX solves exact cover instances represented as a binary matrix:
 
 - each row is a candidate choice
 - each column is a constraint
-- selected rows must cover every **primary** constraint exactly once
-- **secondary** constraints are optional and may be covered zero or one time
-
-You choose which columns are primary by passing `columns` as booleans.
+- selected rows must cover every constraint exactly once
 
 ## API
 
-### `DlxSolver(columns, rows, clues=None)`
+### `DlxSolver(rows, clues=None)`
 
-- `columns: list[bool]`
-  - One entry per matrix column.
-  - `True` means primary constraint, `False` means secondary constraint.
 - `rows: list[list[int]]`
-  - Binary matrix rows (`0`/`1`) with the same width as `columns`.
+  - Binary matrix rows (`0`/`1`) with a consistent row width.
 - `clues: list[int] | None`
   - Optional list of preselected row indices.
   - Useful when part of the solution is already fixed.
@@ -135,9 +129,6 @@ python -c "from rust_dlx_lib import DlxSolver; print(callable(DlxSolver))"
 ```python
 from rust_dlx_lib import DlxSolver
 
-# 4 primary columns
-columns = [True, True, True, True]
-
 # Binary matrix (rows x columns)
 rows = [
 	[1, 0, 1, 0],
@@ -147,11 +138,11 @@ rows = [
 ]
 
 # Iterate over all solutions
-for solution in DlxSolver(columns, rows):
+for solution in DlxSolver(rows):
     print(solution)  # Example output: [0, 3]
 
 # Or retrieve just the first solution
-solver = DlxSolver(columns, rows)
+solver = DlxSolver(rows)
 first = next(solver, None)  # None if no solution exists
 ```
 
@@ -159,7 +150,7 @@ With clues:
 
 ```python
 # Force row 0 to be part of the solution
-for solution in DlxSolver(columns, rows, clues=[0]):
+for solution in DlxSolver(rows, clues=[0]):
     print(solution)
 ```
 
@@ -186,9 +177,6 @@ def solve_sudoku(grid):
     grid: 9x9 list of lists (0 = empty, 1-9 = given digit).
     Returns a solved 9x9 grid, or None if unsolvable.
     """
-
-    # 324 primary constraints
-    columns = [True] * (4 * 9 * 9)
 
     def make_rows() -> list[list[int]]:
         offsets = [i * 9 * 9 for i in range(5)]
@@ -222,7 +210,7 @@ def solve_sudoku(grid):
              for r, row in enumerate(grid)
              for c, d in enumerate(row) if d]
 
-    solution = next(DlxSolver(columns, rows, clues=clues), None)
+    solution = next(DlxSolver(rows, clues=clues), None)
     if solution is None:
         return None
 
@@ -271,7 +259,7 @@ Expected output:
 
 - `DlxSolver` is a one-shot iterator: once exhausted it cannot be reset. Create a new instance to search again.
 - Invalid clues (row indices that do not exist) raise an error.
-- All rows must have the same length as `columns`.
+- All rows must have the same length.
 
 ## Project layout
 
