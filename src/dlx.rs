@@ -25,8 +25,20 @@ pub struct DLX {
 }
 
 impl DLX {
-    pub fn new(rows: Vec<Vec<u8>>, clues: Vec<usize>) -> Self {
+    pub fn new(
+        rows: Vec<Vec<u8>>,
+        secondary: Vec<usize>,
+        clues: Vec<usize>,
+    ) -> Self {
         let n_cols = rows[0].len();
+
+        let mut is_secondary = vec![false; n_cols];
+
+        for c in secondary {
+            assert!(c < n_cols, "secondary column index out of range");
+            assert!(!is_secondary[c], "duplicate secondary column");
+            is_secondary[c] = true;
+        }
 
         let mut columns = vec![
             Column {
@@ -40,18 +52,32 @@ impl DLX {
             });
         }
 
-        let mut nodes = vec![];
+        let mut nodes = Vec::with_capacity(n_cols + 1);
 
         for i in 0..=n_cols {
             nodes.push(Node {
-                left: if i == 0 { n_cols } else { i - 1 },
-                right: if i == n_cols { 0 } else { i + 1 },
+                left: i,
+                right: i,
                 up: i,
                 down: i,
                 column: i,
                 row_id: usize::MAX,
             });
         }
+
+        // Link only primary columns into the root's horizontal list.
+        let mut last = 0;
+
+        for c in 1..=n_cols {
+            if !is_secondary[c - 1] {
+                nodes[last].right = c;
+                nodes[c].left = last;
+                last = c;
+            }
+        }
+
+        nodes[last].right = 0;
+        nodes[0].left = last;
 
         let mut row_nodes = vec![vec![]; rows.len()];
 

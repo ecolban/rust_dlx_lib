@@ -2,6 +2,7 @@ class DlxSolver:
     def __init__(
         self,
         rows: list[list[int]],
+        secondary: list[int] | None = None,
         clues: list[int] | None = None,
     ) -> None: ...
     def __iter__(self) -> "DlxSolver": ...

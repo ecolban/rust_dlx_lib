@@ -5,7 +5,7 @@
 It exposes one Python class:
 
 ```python
-DlxSolver(rows: list[list[int]], clues: list[int] | None = None)
+DlxSolver(rows: list[list[int]], secondary: list[int] | None, clues: list[int] | None = None)
 ```
 
 `DlxSolver` is an iterator: each call to `next()` (or each loop iteration) returns the next solution as a list of row indices, and raises `StopIteration` when no more solutions exist.
@@ -20,10 +20,13 @@ DLX solves exact cover instances represented as a binary matrix:
 
 ## API
 
-### `DlxSolver(rows, clues=None)`
+### `DlxSolver(rows, secondary=None, clues=None)`
 
 - `rows: list[list[int]]`
   - Binary matrix rows (`0`/`1`) with a consistent row width.
+- `secondary: list[int] | None`
+  - Optional list of secondary columns, i.e., a subset of columns that must be covered at most once. Other columns
+    must be covered exactly once.
 - `clues: list[int] | None`
   - Optional list of preselected row indices.
   - Useful when part of the solution is already fixed.
@@ -38,7 +41,7 @@ DLX solves exact cover instances represented as a binary matrix:
 
 Because this package builds a Rust extension, the machine installing it needs:
 
-- Python 3.10+
+- Python 3.14+
 - `rustc` and `cargo` (via Rust toolchain)
 
 ### Install Rust (`rustc` + `cargo`)
@@ -86,7 +89,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-rust-dlx-lib = { path = "../rust_dlx_repo/target/wheels/rust_dlx_lib-0.1.0-cp314-cp314-macosx_11_0_arm64.whl" }
+rust-dlx-lib = { path = "../rust_dlx_repo/target/wheels/rust_dlx_lib-0.1.4-cp314-cp314-macosx_11_0_arm64.whl" }
 ```
 
 Then lock and sync dependencies from the consumer repo:
@@ -134,12 +137,12 @@ rows = [
 	[1, 0, 1, 0],
 	[1, 0, 0, 1],
 	[0, 1, 1, 0],
-	[0, 1, 0, 1],
+	[1, 1, 0, 1],
 ]
 
 # Iterate over all solutions
 for solution in DlxSolver(rows):
-    print(solution)  # Example output: [0, 3]
+    print(solution)  # Example output: [1, 2]
 
 # Or retrieve just the first solution
 solver = DlxSolver(rows)
@@ -184,10 +187,10 @@ def solve_sudoku(grid):
         def make_row(row, col, val):  # val is 0-based
             box = row - row % 3 + col // 3
             res = [0] * offsets[4]
-            res[offsets[0] + row * 9 + col] = 1  # cell constraint
-            res[offsets[1] + row * 9 + val] = 1  # r constraint
-            res[offsets[2] + col * 9 + val] = 1  # column constraint
-            res[offsets[3] + box * 9 + val] = 1  # box constraint
+            res[offsets[0] + row * 9 + col] = 1  # cell constraint; each cell is assigned exactly one value
+            res[offsets[1] + row * 9 + val] = 1  # row constraint; each value occurs exactly once in each row
+            res[offsets[2] + col * 9 + val] = 1  # column constraint; each value occurs exactly once in each column
+            res[offsets[3] + box * 9 + val] = 1  # box constraint;  each value occurs exactly once in each box
             return res
 
         # 9 * 9 * 9 candidate placements; index = r * 9 * 9 + c * 9 + d  (d is 0-based)
